@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Ligne de commande
+Exec=opela-terminal
+Categories=System;
+OnlyShowIn=Opela;
