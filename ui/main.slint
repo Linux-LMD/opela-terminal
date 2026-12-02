@@ -1,0 +1,138 @@
+import { AppFrame, Theme } from "@opela";
+
+export { Theme }
+
+// Série de texte d'une seule couleur ; `kind` : 0 = `color`, 1 = texte du thème, 2 = fond du thème.
+export struct Run {
+    x: length,
+    y: length,
+    text: string,
+    kind: int,
+    color: color,
+    bold: bool,
+    italic: bool,
+}
+
+// Rectangle plein (fonds, soulignés, curseur), mêmes valeurs de `kind`.
+export struct Block {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    kind: int,
+    color: color,
+}
+
+export component MainWindow inherits Window {
+    callback quit-requested();
+    // Contenu à redessiner (sortie du programme, défilement, focus).
+    callback redraw();
+    // La grille a changé de taille ou la police de métrique.
+    callback geometry-changed();
+    // Touche : texte Slint, Ctrl, Alt, Maj. Rend vrai si la touche est consommée.
+    callback key-typed(string, bool, bool, bool) -> bool;
+    // Souris : 0 = appui, 1 = déplacement, 2 = relâchement ; position en pixels de la grille.
+    callback pointer(int, length, length);
+    // Molette : positif vers le haut.
+    callback wheel(float);
+
+    in property <[Block]> blocks;
+    in property <[Run]> runs;
+    in property <string> terminal-title: "";
+    out property <length> cell-width: probe.width / 10;
+    out property <length> cell-height: probe.height;
+    out property <length> grid-width: grid.width;
+    out property <length> grid-height: grid.height;
+    out property <bool> terminal-focused: keys.has-focus;
+
+    title: terminal-title == "" ? "Terminal" : terminal-title;
+    preferred-width: 800px;
+    preferred-height: 500px;
+    min-width: 240px;
+    min-height: 120px;
+    background: Theme.background;
+
+    function paint(kind: int, custom: color) -> color {
+        kind == 1 ? Theme.text : kind == 2 ? Theme.background : custom
+    }
+
+    changed cell-width => { root.geometry-changed(); }
+    changed cell-height => { root.geometry-changed(); }
+    changed grid-width => { root.geometry-changed(); }
+    changed grid-height => { root.geometry-changed(); }
+    changed terminal-focused => { root.redraw(); }
+    init => { keys.focus(); }
+
+    AppFrame {
+        quit-requested => { root.quit-requested(); }
+
+        // Mesure d'une cellule : dix « M » dans la police du terminal.
+        probe := Text {
+            opacity: 0;
+            text: "MMMMMMMMMM";
+            font-family: "monospace";
+            font-size: 14px;
+        }
+
+        grid := Rectangle {
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 12px;
+            clip: true;
+
+            for block in root.blocks: Rectangle {
+                x: block.x;
+                y: block.y;
+                width: block.w;
+                height: block.h;
+                background: root.paint(block.kind, block.color);
+            }
+
+            for run in root.runs: Text {
+                x: run.x;
+                y: run.y;
+                text: run.text;
+                color: root.paint(run.kind, run.color);
+                font-family: "monospace";
+                font-size: 14px;
+                font-weight: run.bold ? 700 : 400;
+                font-italic: run.italic;
+                wrap: no-wrap;
+            }
+
+            keys := FocusScope {
+                key-pressed(event) => {
+                    // Ctrl+Q appartient au programme : on ne ferme qu'avec Ctrl+Maj+Q.
+                    if (event.modifiers.control && event.modifiers.shift && event.text.to-lowercase() == "q") {
+                        root.quit-requested();
+                        return accept;
+                    }
+                    if (root.key-typed(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift)) {
+                        return accept;
+                    }
+                    reject
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: text;
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.left) {
+                        if (event.kind == PointerEventKind.down) {
+                            keys.focus();
+                            root.pointer(0, self.mouse-x, self.mouse-y);
+                        } else if (event.kind == PointerEventKind.up) {
+                            root.pointer(2, self.mouse-x, self.mouse-y);
+                        }
+                    }
+                }
+                moved => { root.pointer(1, self.mouse-x, self.mouse-y); }
+                scroll-event(event) => {
+                    root.wheel(event.delta-y / 1px);
+                    accept
+                }
+            }
+        }
+    }
+}
