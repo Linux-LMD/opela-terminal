@@ -10,9 +10,7 @@ license.workspace = true
 alacritty_terminal = { version = "0.26", default-features = false }
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 opela.workspace = true
-slint = { workspace = true, features = [
-    "std", "compat-1-2", "backend-winit", "backend-winit-wayland", "renderer-software", "software-renderer-systemfonts",
-] }
+slint.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
